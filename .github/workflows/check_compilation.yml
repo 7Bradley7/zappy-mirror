@@ -1,0 +1,52 @@
+name: Compilation
+run-name: Compilation for "${{ github.event.head_commit.message }}"
+
+on:
+  push:
+    branches:
+      - main
+
+env:
+  EXECUTABLES: "zappy_server,zappy_gui,zappy_ai"
+  REPORT_FILE: "coding-style-reports.log"
+
+jobs:
+  check_coding_style:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/epitech/coding-style-checker:latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          /usr/local/bin/check.sh $(pwd) $(pwd)
+      - run: |
+          cat $REPORT_FILE | while read LINE; do
+            TYPE=$(echo $LINE | cut -d ':' -f 3 | tr -d ' ')
+            FILE=$(echo $LINE | cut -d ':' -f 1)
+            AT=$(echo $LINE | cut -d ':' -f 2)
+            ERROR=$(echo $LINE | cut -d ':' -f 4)
+            echo "::error file=$FILE,line=$AT,title=$TYPE coding style error::$ERROR"
+          done
+          if [[ "$(cat $REPORT_FILE)" != "" ]]; then
+            exit 1
+          fi
+
+  check_program_compilation:
+    runs-on: ubuntu-latest
+    container:
+      image: epitechcontent/epitest-docker
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          make && make clean
+      - run: |
+          for EXECUTABLE in $(echo $EXECUTABLES | tr "," "\n"); do
+            if [[ ! -f $EXECUTABLE ]]; then
+              echo "::error file=Makefile,title=Makefile error::Missing executable $EXECUTABLE"
+              exit 1
+            fi
+          done
